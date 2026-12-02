@@ -29,9 +29,14 @@ KG_CO2_PER_MWH: dict[str, float] = {
 
 
 def weighted_carbon_intensity(mix_mwh: dict[str, float]) -> float | None:
-    """kg CO2 per MWh for an energy mix {fuel: MWh}; None if no energy."""
-    total = sum(v for v in mix_mwh.values() if v)
-    if not total:
+    """kg CO2 per MWh for an energy mix {fuel: MWh}.
+
+    Mirrors the dbt carbon mart: only fuels in KG_CO2_PER_MWH count, in both
+    the emissions and the total, so an unrecognized fuel key cannot dilute the
+    result. Returns None when the known-fuel total is not positive.
+    """
+    total = sum(mix_mwh.get(fuel) or 0 for fuel in KG_CO2_PER_MWH)
+    if total <= 0:
         return None
     emissions = sum((mix_mwh.get(fuel) or 0) * kg
                     for fuel, kg in KG_CO2_PER_MWH.items())
