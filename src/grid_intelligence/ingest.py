@@ -19,7 +19,7 @@ def _date(s: str) -> dt.date:
     return dt.date.fromisoformat(s)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="grid-ingest", description=__doc__)
     parser.add_argument("source", choices=["eia930", "nrc", "weather", "all"])
     parser.add_argument("--start", type=_date, required=True)
@@ -28,7 +28,11 @@ def main() -> None:
                         help="comma-separated balancing authorities")
     parser.add_argument("--bronze-dir", type=Path, default=BRONZE_DIR)
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    if args.start > args.end:
+        parser.error("--start must not be after --end "
+                     f"(got {args.start} > {args.end})")
 
     bas = tuple(b.strip().upper() for b in args.ba.split(",") if b.strip())
     if args.source in ("eia930", "all"):
