@@ -28,3 +28,11 @@ def test_parse_archive_payload_missing_temperature():
     assert len(rows) == 2
     assert rows[0].temperature_c == 7.5
     assert rows[1].temperature_c is None
+
+
+@pytest.mark.parametrize("temps", [[7.5], [7.5, 6.8, 6.0]])
+def test_parse_archive_payload_rejects_unequal_hourly_arrays(temps):
+    payload = {"hourly": {"time": ["2026-11-01T00:00", "2026-11-01T01:00"],
+                          "temperature_2m": temps}}
+    with pytest.raises(ValueError, match="different lengths"):
+        weather.parse_archive_payload(payload)
