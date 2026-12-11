@@ -45,6 +45,8 @@ def parse_archive_payload(payload: dict) -> list[WeatherHourRow]:
     hourly = payload.get("hourly", {})
     times = hourly.get("time", [])
     temps = hourly.get("temperature_2m", [])
+    if len(times) != len(temps):
+        raise ValueError("hourly weather time and temperature arrays have different lengths")
     rows = []
     for ts, temp in zip(times, temps):
         rows.append(WeatherHourRow(
