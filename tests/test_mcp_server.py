@@ -54,3 +54,21 @@ def test_days_out_of_range_is_rejected(server):
     with pytest.raises(Exception) as exc:
         call(server, "get_carbon_intensity", ba="PJM", days=0)
     assert "days" in str(exc.value)
+
+
+def test_demand_vs_weather_filters_to_one_ba(server, duckdb_path):
+    # The mart holds one row per BA per day; without a ba filter the tool
+    # would interleave BAs on the same date. Seed a second BA to prove the
+    # filter.
+    import duckdb
+    con = duckdb.connect(str(duckdb_path))
+    con.execute(
+        "insert into agg_demand_vs_weather_daily "
+        "select 'ERCO', data_date, avg_demand_mw, peak_demand_mw, "
+        "avg_temp_c, min_temp_c, max_temp_c from agg_demand_vs_weather_daily")
+    con.close()
+    out = call(server, "get_demand_vs_weather", ba="pjm")
+    assert out["ba"] == "PJM" and out["rows"]
+    assert all(r["data_date"] == "2026-11-01" for r in out["rows"])
+    assert len(out["rows"]) == 1  # PJM only, not one row per BA
+    assert call(server, "get_demand_vs_weather", ba="NOPE")["rows"] == []
