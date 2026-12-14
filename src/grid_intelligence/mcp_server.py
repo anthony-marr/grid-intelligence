@@ -91,16 +91,16 @@ def create_server() -> FastMCP:
         return {"rows": rows}
 
     @mcp.tool()
-    def get_demand_vs_weather(days: Days = 30) -> dict:
-        """PJM daily demand vs local temperature."""
+    def get_demand_vs_weather(ba: Ba = "PJM", days: Days = 30) -> dict:
+        """Daily demand vs local temperature for one balancing authority."""
         rows = _query(
             "select data_date, round(avg_demand_mw, 0) as avg_demand_mw, "
             "round(peak_demand_mw, 0) as peak_demand_mw, "
             "round(avg_temp_c, 1) as avg_temp_c "
-            "from agg_demand_vs_weather_daily "
+            "from agg_demand_vs_weather_daily where ba = ? "
             "order by data_date desc limit ?",
-            [days])
-        return {"rows": rows}
+            [ba.upper(), days])
+        return {"ba": ba.upper(), "rows": rows}
 
     return mcp
 
