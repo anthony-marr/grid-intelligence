@@ -47,7 +47,21 @@ def test_carbon_intensity_includes_factors(server):
 
 
 def test_reactor_fleet_status_lists_reactors(server):
-    assert len(call(server, "get_reactor_fleet_status")["rows"]) == 4
+    rows = call(server, "get_reactor_fleet_status")["rows"]
+    assert len(rows) == 4
+    outage = next(row for row in rows if row["unit"] == "Calvert Cliffs 2")
+    assert outage["power_pct"] == 0
+    assert outage["down_date"] == "10/30/2026"
+    assert outage["reason_or_comment"] == "Refueling Outage"
+
+
+def test_reactor_capacity_factors_includes_minimum_report_days(server):
+    # The fixture contains one NRC report. A one-day minimum is inclusive.
+    rows = call(server, "get_reactor_capacity_factors", min_days=1)["rows"]
+    assert [row["avg_power_pct"] for row in rows] == [0, 87, 100, 100]
+    assert all(row["days_reported"] == 1 for row in rows)
+    assert rows[0]["days_at_zero"] == 1
+    assert call(server, "get_reactor_capacity_factors", min_days=2)["rows"] == []
 
 
 def test_days_out_of_range_is_rejected(server):
