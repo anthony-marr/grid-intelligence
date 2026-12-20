@@ -2,6 +2,7 @@ import datetime as dt
 from pathlib import Path
 
 import duckdb
+import pytest
 
 from grid_intelligence.sources import eia930
 
@@ -33,3 +34,28 @@ def test_ingest_balance_csv_filters_and_sums(tmp_path):
     assert first["ng_wind_mw"] == 1500.0
     # battery + other + unknown storage are summed
     assert first["ng_battery_storage_mw"] == 50.0
+
+
+def test_ingest_replays_a_cached_half_year_without_network(monkeypatch, tmp_path):
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    cached = raw_dir / "EIA930_BALANCE_2026_Jul_Dec.csv"
+    cached.write_bytes((FIXTURES / "sample_eia930_balance.csv").read_bytes())
+
+    def unexpected_download(*args, **kwargs):
+        pytest.fail("Ingest should use the existing raw CSV")
+
+    monkeypatch.setattr(eia930.httpx, "stream", unexpected_download)
+    day = dt.date(2026, 11, 1)
+    dest_dir = tmp_path / "bronze"
+    paths = eia930.ingest(day, day, ("erco",), raw_dir, dest_dir)
+    assert paths == [dest_dir / "eia930_balance" / (cached.stem + ".parquet")]
+    with duckdb.connect() as con:
+        rows = con.read_parquet(str(paths[0])).project("balancing_authority, demand_mw")
+        assert rows.fetchall() == [("ERCO", 39500.0)]
+
+
+def test_ingest_balance_csv_rejects_no_matching_authorities(tmp_path):
+    with pytest.raises(ValueError, match="no rows for BAs"):
+        eia930.ingest_balance_csv(
+            FIXTURES / "sample_eia930_balance.csv", ("MISSING",), tmp_path)
