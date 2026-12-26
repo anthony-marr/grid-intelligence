@@ -117,17 +117,23 @@ def ingest_balance_csv(csv_path: Path, bas: tuple[str, ...] = DEFAULT_BAS,
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / (csv_path.stem + ".parquet")
     ba_list = ", ".join(f"'{b.upper()}'" for b in bas)
-    con = duckdb.connect()
-    con.execute(f"""
-        COPY (
-            SELECT {FUEL_SELECT}
-            FROM read_csv_auto('{csv_path}', header=true, all_varchar=true)
-            WHERE upper("Balancing Authority") IN ({ba_list})
-        ) TO '{dest}' (FORMAT PARQUET, COMPRESSION ZSTD)
-    """)
-    total = _validate_sample(dest)
-    if total == 0:
-        raise ValueError(f"no rows for BAs {bas} in {csv_path}")
+    # Build beside the destination and swap in only once the rows check out, so
+    # a mistyped BA or a bad CSV leaves the last good file in place.
+    tmp = dest.parent / (dest.name + ".tmp")
+    try:
+        con = duckdb.connect()
+        con.execute(f"""
+            COPY (
+                SELECT {FUEL_SELECT}
+                FROM read_csv_auto('{csv_path}', header=true, all_varchar=true)
+                WHERE upper("Balancing Authority") IN ({ba_list})
+            ) TO '{tmp}' (FORMAT PARQUET, COMPRESSION ZSTD)
+        """)
+        if _validate_sample(tmp) == 0:
+            raise ValueError(f"no rows for BAs {bas} in {csv_path}")
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
     return dest
 
 
