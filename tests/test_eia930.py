@@ -59,3 +59,15 @@ def test_ingest_balance_csv_rejects_no_matching_authorities(tmp_path):
     with pytest.raises(ValueError, match="no rows for BAs"):
         eia930.ingest_balance_csv(
             FIXTURES / "sample_eia930_balance.csv", ("MISSING",), tmp_path)
+
+
+def test_failed_ingest_keeps_the_previous_parquet(tmp_path):
+    csv_path = FIXTURES / "sample_eia930_balance.csv"
+    dest = eia930.ingest_balance_csv(csv_path, ("PJM",), tmp_path)
+    before = dest.read_bytes()
+
+    with pytest.raises(ValueError, match="no rows for BAs"):
+        eia930.ingest_balance_csv(csv_path, ("MISSING",), tmp_path)
+
+    assert dest.read_bytes() == before
+    assert list(dest.parent.iterdir()) == [dest]
