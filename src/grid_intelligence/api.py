@@ -24,6 +24,11 @@ app = FastAPI(title="Grid Intelligence", version="0.1.0")
 
 
 def _query(sql: str, params: list | None = None) -> list[dict]:
+    # A read-only connect cannot create the file, so before the first build it
+    # raises instead of reaching the missing-table handler below.
+    if not Path(DUCKDB_PATH).exists():
+        raise HTTPException(
+            503, f"no database at {DUCKDB_PATH} - run dbt build")
     con = duckdb.connect(DUCKDB_PATH, read_only=True)
     try:
         cur = con.execute(sql, params or [])
