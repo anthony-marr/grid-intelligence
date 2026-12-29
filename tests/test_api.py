@@ -70,3 +70,13 @@ def test_day_window_parameters_are_validated(client):
     assert client.get("/api/carbon", params={"days": 367}).status_code == 422
     assert client.get("/api/demand-weather",
                       params={"days": 0}).status_code == 422
+
+
+def test_missing_database_returns_503(client, monkeypatch, tmp_path):
+    import grid_intelligence.api as api
+    missing = tmp_path / "not-built.duckdb"
+    monkeypatch.setattr(api, "DUCKDB_PATH", str(missing))
+    resp = client.get("/api/overview")
+    assert resp.status_code == 503
+    assert "run dbt build" in resp.json()["detail"]
+    assert not missing.exists()
