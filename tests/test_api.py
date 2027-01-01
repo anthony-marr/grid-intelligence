@@ -80,3 +80,10 @@ def test_missing_database_returns_503(client, monkeypatch, tmp_path):
     assert resp.status_code == 503
     assert "run dbt build" in resp.json()["detail"]
     assert not missing.exists()
+
+
+def test_dashboard_does_not_build_markup_from_data(client):
+    # Reactor notes are scraped text; they must be set with textContent.
+    page = client.get("/").text
+    assert "innerHTML" not in page
+    assert "td.textContent = text" in page
