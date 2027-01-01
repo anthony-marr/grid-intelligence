@@ -122,7 +122,12 @@ async function renderReactors() {
     const tr = document.createElement('tr');
     if (r.power_pct === 0) tr.className = 'down';
     const note = r.reason_or_comment || r.down_date || '';
-    tr.innerHTML = `<td>${r.unit}</td><td class="num">${r.power_pct ?? ''}</td><td>${note}</td>`;
+    // Unit and note are text scraped from the NRC report, never markup.
+    for (const [text, cls] of [[r.unit, ''], [r.power_pct ?? '', 'num'], [note, '']]) {
+      const td = tr.insertCell();
+      td.className = cls;
+      td.textContent = text;
+    }
     tbody.appendChild(tr);
   }
   document.getElementById('reactorTitle').textContent =
